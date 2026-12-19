@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+# your friends' names and orders stay on your machine
+orders.md
+private/
