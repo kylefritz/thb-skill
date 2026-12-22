@@ -45,6 +45,13 @@ Mac with the WhatsApp app, Python 3, and Full Disk Access for your terminal.
   break it.
 - Not affiliated with THB.
 
+## Event log
+
+Off unless you turn it on: if `~/.local/state/skill-events/` exists (or the folder in
+`$SKILL_EVENTS_DIR`), `rsvps.py` adds one JSON line to `thb.jsonl` there with the time, whether it
+worked, how long it took and how many messages and reactions it read. No names, messages or orders,
+and nothing leaves your machine.
+
 ## License
 
 MIT

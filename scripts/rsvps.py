@@ -7,6 +7,7 @@ Reads the WhatsApp Mac app's own database, read-only; nothing leaves this comput
 needs Full Disk Access. The format is undocumented, so a WhatsApp update can break this.
 """
 import argparse
+import json
 import os
 import sqlite3
 import time
@@ -88,6 +89,33 @@ def names():
     return found
 
 
+def logged(op, main):
+    """Run main(). If the event-log folder exists (README, "Event log"), add one line to it: the
+    operation, whether it worked, how long it took and any counts main returned. Never a name, a
+    path or any content, and logging can't break the run."""
+    started, error, counts = time.monotonic(), "", {}
+    try:
+        counts = main() or {}
+    except SystemExit as e:
+        error = "SystemExit" if e.code else ""
+        raise
+    except BaseException as e:
+        error = type(e).__name__
+        raise
+    finally:
+        try:
+            folder = os.environ.get("SKILL_EVENTS_DIR") or os.path.expanduser("~/.local/state/skill-events")
+            if os.path.isdir(folder):
+                event = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "skill": "thb",
+                         "op": op, "ok": not error, "ms": round((time.monotonic() - started) * 1000), **counts}
+                if error:
+                    event["error"] = error
+                with open(os.path.join(folder, "thb.jsonl"), "a") as f:
+                    f.write(json.dumps(event) + "\n")
+        except Exception:
+            pass
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("group", help="part of the group's name")
@@ -100,6 +128,7 @@ def main():
     chats = db.execute("select Z_PK, ZPARTNERNAME from ZWACHATSESSION where ZPARTNERNAME like ?", (f"%{args.group}%",)).fetchall()
     if not chats:
         raise SystemExit(f"no WhatsApp chat matches {args.group!r}")
+    messages = reacted = 0
     for chat in chats:
         print(f"\n== {chat['ZPARTNERNAME']}")
         rows = db.execute(
@@ -109,11 +138,14 @@ def main():
                where m.ZCHATSESSION = ? and m.ZMESSAGEDATE > ? order by m.ZMESSAGEDATE""",
             (chat["Z_PK"], time.time() - APPLE_EPOCH - args.days * 86400))
         for r in rows:
+            messages += 1
             sender = "me" if r["me"] else who.get(r["jid"], r["jid"])
             print(time.strftime("%H:%M", time.localtime(r["at"] + APPLE_EPOCH)), f"{sender}: {r['text'] or '[no text]'}")
             for jid, emoji in reactions(r["info"] or b""):
+                reacted += 1
                 print("       ", emoji, who.get(jid, jid) if jid else "(no id; probably you)")
+    return {"chats": len(chats), "messages": messages, "reactions": reacted}
 
 
 if __name__ == "__main__":
-    main()
+    logged("rsvps", main)

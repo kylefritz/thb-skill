@@ -4,3 +4,4 @@ __pycache__/
 # your friends' names and orders stay on your machine
 orders.md
 private/
+.claude/
